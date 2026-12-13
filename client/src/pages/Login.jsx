@@ -130,6 +130,9 @@ export default function Login() {
         <p className="text-center text-xs muted">
           demo@habit.app / demo1234 — 90 дней готовой статистики
         </p>
+        <p className="text-center text-xs muted">
+          Администратор: admin@habit.app / admin1234
+        </p>
       </form>
     </AuthLayout>
   );

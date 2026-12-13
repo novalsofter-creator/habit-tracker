@@ -21,6 +21,9 @@ function makeRandom(seed) {
 
 const DEMO_EMAIL = 'demo@habit.app';
 const DEMO_PASSWORD = 'demo1234';
+// Администратор видит всех пользователей в разделе /admin
+const ADMIN_EMAIL = 'admin@habit.app';
+const ADMIN_PASSWORD = 'admin1234';
 
 // Название, эмодзи, цвет, частота, дни, цель, вероятность выполнения, «страховка» стрика
 const HABITS = [
@@ -92,8 +95,20 @@ async function main() {
   // upsert — повторный запуск не создаёт второго демо-пользователя
   const user = await prisma.user.upsert({
     where: { email: DEMO_EMAIL },
-    update: { name: 'Демо Пользователь', passwordHash },
-    create: { name: 'Демо Пользователь', email: DEMO_EMAIL, passwordHash },
+    update: { name: 'Демо Пользователь', passwordHash, role: 'USER' },
+    create: { name: 'Демо Пользователь', email: DEMO_EMAIL, passwordHash, role: 'USER' },
+  });
+
+  // Администратор без привычек: его задача — смотреть список пользователей
+  await prisma.user.upsert({
+    where: { email: ADMIN_EMAIL },
+    update: { name: 'Администратор', passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 10), role: 'ADMIN' },
+    create: {
+      name: 'Администратор',
+      email: ADMIN_EMAIL,
+      passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 10),
+      role: 'ADMIN',
+    },
   });
 
   // Чистим прежние привычки демо-пользователя (логи удалятся каскадом)
@@ -147,6 +162,7 @@ async function main() {
   console.log('✅ Seed готов');
   console.log(`   Email:    ${DEMO_EMAIL}`);
   console.log(`   Пароль:   ${DEMO_PASSWORD}`);
+  console.log(`   Админ:    ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   console.log(`   Привычек: ${HABITS.length}`);
   console.log(`   Отметок:  ${totalLogs} за последние 90 дней`);
 }

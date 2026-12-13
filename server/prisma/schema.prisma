@@ -16,6 +16,8 @@ model User {
   name         String
   email        String   @unique
   passwordHash String // bcrypt-хеш, пароль в открытом виде не хранится
+  // Роль: USER — обычный пользователь, ADMIN — администратор (видит всех)
+  role         String   @default("USER")
   createdAt    DateTime @default(now())
 
   habits Habit[]

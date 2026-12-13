@@ -228,6 +228,21 @@ export const EyeOffIcon = (p) => (
   </Icon>
 );
 
+export const ShieldIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3Z" />
+    <path d="m9 12 2 2 4-4" />
+  </Icon>
+);
+
+export const UsersIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7M17 14a6 6 0 0 1 4.5 6" />
+  </Icon>
+);
+
 export const SparklesIcon = (p) => (
   <Icon {...p}>
     <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />

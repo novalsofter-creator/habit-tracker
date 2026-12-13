@@ -22,6 +22,7 @@
 10. [Безопасность](#безопасность)
 11. [Скриншоты](#скриншоты)
 12. [Документация для защиты](#документация-для-защиты)
+13. [Отчёт по проекту](#отчёт-по-проекту)
 
 ---
 
@@ -33,6 +34,23 @@
 - Защищённые маршруты на клиенте (`ProtectedRoute`) и на сервере (`requireAuth`).
 - Автоматическое восстановление сессии при перезагрузке страницы.
 - Выход из аккаунта, обработка истёкшего токена (401 → выход).
+- **Роли**: `USER` — обычный пользователь, `ADMIN` — администратор.
+  Администратор видит всех пользователей, меняет роли и удаляет аккаунты
+  (страница `/admin`, API `/api/admin/*`). Чужие привычки обычному пользователю недоступны.
+
+### Страницы интерфейса
+
+| Маршрут | Страница |
+|---------|----------|
+| `/login` | Вход |
+| `/register` | Регистрация |
+| `/habits` | Список привычек |
+| `/habits/:id` | Карточка одной привычки (метрики, 14 дней, действия) |
+| `/habits/new`, `/habits/:id/edit` | Форма добавления и редактирования |
+| `/dashboard` | Экран «Сегодня» |
+| `/statistics` | Статистика и графики |
+| `/settings` | Настройки профиля и темы |
+| `/admin` | Панель администратора (только роль `ADMIN`) |
 
 ### Привычки
 - CRUD: название, описание, эмодзи, цвет, частота (ежедневно / выбранные дни недели), цель на день.
@@ -109,6 +127,8 @@ habit-tracker/
 ├── docs/
 │   ├── API.md                   # подробная документация API
 │   ├── DEFENSE.md               # материалы для защиты проекта
+│   ├── REPORT.md                # отчёт по проекту (5–6 страниц)
+│   ├── postman_collection.json  # коллекция запросов Postman
 │   └── screenshots/
 ├── client/                      # React + Vite
 │   ├── index.html
@@ -137,7 +157,8 @@ habit-tracker/
 │       │   ├── ui/              # Button, Card, Modal, Icons, Skeleton, EmptyState, ...
 │       │   ├── habits/          # HabitRow, HabitCard, HabitFormModal, HabitCalendarModal, ConfettiBurst
 │       │   └── stats/           # графики, Heatmap, Achievements, chartSetup
-│       └── pages/               # Landing, Login, Register, Dashboard, Habits, Statistics, Settings, NotFound
+│       └── pages/               # Landing, Login, Register, Dashboard, Habits, HabitDetail,
+│                                # HabitFormPage, Statistics, Settings, Admin, NotFound
 └── server/                      # Express + Prisma
     ├── .env.example
     ├── jest.config.js
@@ -149,9 +170,9 @@ habit-tracker/
     │   ├── server.js            # запуск сервера, graceful shutdown
     │   ├── app.js               # express-приложение, middleware
     │   ├── lib/prisma.js
-    │   ├── routes/              # auth, habits, stats, index
-    │   ├── controllers/         # auth, habit, stats
-    │   ├── services/            # auth, habit, stats, streak
+    │   ├── routes/              # auth, habits, stats, admin, index
+    │   ├── controllers/         # auth, habit, stats, admin
+    │   ├── services/            # auth, habit, stats, streak, admin
     │   ├── middleware/          # auth, validate, errorHandler, rateLimiters
     │   ├── validators/          # zod-схемы
     │   └── utils/               # ApiError, asyncHandler, date
@@ -159,7 +180,8 @@ habit-tracker/
         ├── setupEnv.js
         ├── globalSetup.js
         ├── streak.test.js       # unit-тесты стриков
-        └── auth.test.js         # интеграционные тесты auth/habits/stats
+        ├── auth.test.js         # интеграционные тесты auth/habits/stats
+        └── admin.test.js        # роли и доступ к админ-разделу
 ```
 
 ---
@@ -195,14 +217,16 @@ npm run dev:server      # Express на :4000
 npm run dev:client      # Vite на :5173
 ```
 
-### Демо-аккаунт
+### Демо-аккаунты
 
-| Email | Пароль |
-|-------|--------|
-| `demo@habit.app` | `demo1234` |
+| Роль | Email | Пароль |
+|------|-------|--------|
+| Пользователь | `demo@habit.app` | `demo1234` |
+| Администратор | `admin@habit.app` | `admin1234` |
 
 Seed создаёт 5 привычек и ~296 отметок за последние 90 дней — графики сразу выглядят наполненными.
 На странице входа есть кнопка **«Войти в демо-аккаунт»**.
+Войдите как администратор, чтобы открыть пункт меню **«Админ»**.
 
 ### Полезные команды
 
@@ -256,8 +280,16 @@ NODE_ENV=development
 | GET | `/api/stats/heatmap` | Тепловая карта за год 🔒 |
 | GET | `/api/stats/achievements` | Бейджи 🔒 |
 | GET | `/api/stats/export` | CSV-экспорт 🔒 |
+| GET | `/api/admin/overview` | Сводка по системе 🔒👑 |
+| GET | `/api/admin/users` | Все пользователи 🔒👑 |
+| PATCH | `/api/admin/users/:id/role` | Сменить роль 🔒👑 |
+| DELETE | `/api/admin/users/:id` | Удалить пользователя 🔒👑 |
 
 🔒 — нужен заголовок `Authorization: Bearer <token>`.
+👑 — нужна роль `ADMIN`, иначе ответ `403`.
+
+Коллекция для Postman: **[docs/postman_collection.json](docs/postman_collection.json)**
+(импортируйте файл, выполните «Вход» — токен подставится в переменную автоматически).
 
 Формат ошибки:
 
@@ -277,7 +309,7 @@ NODE_ENV=development
 
 Модели (Prisma, SQLite):
 
-- **User** — `id`, `name`, `email` (unique), `passwordHash`, `createdAt`.
+- **User** — `id`, `name`, `email` (unique), `passwordHash`, `role` (`USER` / `ADMIN`), `createdAt`.
 - **Habit** — `id`, `userId`, `title`, `description`, `emoji`, `color`, `frequency` (`DAILY` / `CUSTOM`), `targetDays` (`"1,3,5"` — ISO-дни недели), `goal`, `isArchived`, `createdAt`.
 - **HabitLog** — `id`, `habitId`, `date`, `completed`, `createdAt`; уникальный индекс `(habitId, date)`.
 
@@ -294,6 +326,7 @@ erDiagram
         string name
         string email UK
         string passwordHash
+        string role "USER | ADMIN"
         datetime createdAt
     }
 
@@ -335,10 +368,11 @@ cd server && npm test
 
 - `tests/streak.test.js` — unit-тесты: текущий стрик, «сегодня ещё не отмечено», пропуск дня, расписание `CUSTOM`, лучший стрик.
 - `tests/auth.test.js` — интеграционные (Supertest): регистрация, дубликат email, валидация, вход, `/me`, доступ без токена, CRUD привычки, toggle, будущая дата, доступ к чужой привычке, статистика.
+- `tests/admin.test.js` — роли: регистрация даёт `USER`, обычный пользователь получает `403` на `/api/admin/*`, администратор видит список и меняет роли, удаление себя запрещено (`400`).
 
 Тестовая БД — отдельный файл `server/prisma/test.db`, создаётся автоматически в `globalSetup`.
 
-Результат на момент сдачи: **22 теста, все проходят**.
+Результат на момент сдачи: **27 тестов, все проходят**.
 
 ---
 
@@ -378,6 +412,15 @@ cd server && npm test
 
 - **[docs/API.md](docs/API.md)** — каждый эндпоинт: метод, URL, тело, ответ, ошибки.
 - **[docs/DEFENSE.md](docs/DEFENSE.md)** — краткое описание архитектуры, ответы на 10 вероятных вопросов преподавателя, идеи развития проекта.
+- **[docs/REPORT.md](docs/REPORT.md)** — отчёт по проекту на 5–6 страниц (цель, стек, БД и ER, API, роли, тесты, выводы).
+- **[docs/postman_collection.json](docs/postman_collection.json)** — коллекция запросов Postman для всех эндпоинтов.
+
+---
+
+## Отчёт по проекту
+
+Готовый текстовый отчёт: **[docs/REPORT.md](docs/REPORT.md)**.
+Его можно сдать как есть или перенести в Word: разделы, таблицы, ER-диаграмма и скриншоты уже внутри.
 
 ---
 

@@ -74,6 +74,7 @@ Authorization: Bearer <JWT>
     "id": "clx1a2b3c4d5e6f7g8h9i0j1",
     "name": "Иван Петров",
     "email": "ivan@example.com",
+    "role": "USER",
     "createdAt": "2026-12-13T18:00:00.000Z"
   },
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
@@ -493,6 +494,94 @@ date,habit,emoji,status
 ```
 
 **Ошибки**: `401`.
+
+---
+
+## Администратор
+
+Все эндпоинты раздела требуют заголовок `Authorization: Bearer <JWT>`
+и роль `ADMIN`. Если роль другая — ответ `403 FORBIDDEN`.
+Роль хранится в таблице `User` (`role`: `USER` или `ADMIN`).
+
+### GET /api/admin/overview
+
+Сводка по всей системе.
+
+**Ответ 200**
+
+```json
+{ "users": 12, "admins": 1, "habits": 34, "completions": 1840 }
+```
+
+**Ошибки**: `401`, `403`.
+
+---
+
+### GET /api/admin/users
+
+Список всех пользователей с активностью.
+
+**Ответ 200**
+
+```json
+{
+  "users": [
+    {
+      "id": "clx1a2b3c4d5e6f7g8h9i0j1",
+      "name": "Демо Пользователь",
+      "email": "demo@habit.app",
+      "role": "USER",
+      "createdAt": "2026-09-14T10:00:00.000Z",
+      "habitsCount": 5,
+      "completionsCount": 296
+    }
+  ]
+}
+```
+
+**Ошибки**: `401`, `403`.
+
+---
+
+### PATCH /api/admin/users/:id/role
+
+Меняет роль пользователя.
+
+**Тело**
+
+```json
+{ "role": "ADMIN" }
+```
+
+**Ответ 200**
+
+```json
+{
+  "user": {
+    "id": "clx1a2b3c4d5e6f7g8h9i0j1",
+    "name": "Иван Петров",
+    "email": "ivan@example.com",
+    "role": "ADMIN",
+    "createdAt": "2026-12-13T18:00:00.000Z"
+  }
+}
+```
+
+**Ошибки**: `400 VALIDATION_ERROR` (роль не `USER`/`ADMIN`), `400` (снять роль с себя), `401`, `403`, `404`.
+
+---
+
+### DELETE /api/admin/users/:id
+
+Удаляет пользователя. Привычки и отметки удаляются каскадом.
+
+**Ответ 200**
+
+```json
+{ "message": "Пользователь удалён", "id": "clx1a2b3c4d5e6f7g8h9i0j1" }
+```
+
+**Ошибки**: `400` (удалить себя), `401`, `403`, `404`.
 
 ---
 

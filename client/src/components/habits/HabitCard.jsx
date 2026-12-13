@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArchiveIcon, CalendarIcon, FlameIcon, PencilIcon, TrashIcon } from '../ui/Icons.jsx';
 import ProgressBar from '../ui/ProgressBar.jsx';
@@ -22,7 +23,15 @@ export default function HabitCard({ habit, onEdit, onCalendar, onArchive, onDele
           {habit.emoji}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-bold">{habit.title}</h3>
+          <h3 className="truncate font-bold">
+            <Link
+              to={`/habits/${habit.id}`}
+              className="rounded transition hover:text-brand-600 dark:hover:text-brand-400"
+              title={`Открыть карточку «${habit.title}»`}
+            >
+              {habit.title}
+            </Link>
+          </h3>
           <p className="mt-0.5 text-xs muted">{frequencyLabel(habit)}</p>
         </div>
         {habit.isArchived && (

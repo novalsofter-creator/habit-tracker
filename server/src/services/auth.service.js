@@ -8,7 +8,13 @@ const SALT_ROUNDS = 10;
 
 /** Публичное представление пользователя — без passwordHash. */
 function toPublicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, createdAt: user.createdAt };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
 }
 
 /** Подписывает access-токен (JWT). В payload кладём только id и email. */

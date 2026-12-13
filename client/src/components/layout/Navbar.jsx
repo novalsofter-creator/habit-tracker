@@ -9,20 +9,24 @@ import {
   LogoutIcon,
   MoonIcon,
   SettingsIcon,
+  ShieldIcon,
   SunIcon,
 } from '../ui/Icons.jsx';
 import { cn } from '../../utils/cn.js';
 
+// adminOnly — пункт виден только администратору
 export const NAV_ITEMS = [
   { to: '/dashboard', label: 'Сегодня', icon: HomeIcon },
   { to: '/habits', label: 'Привычки', icon: ListIcon },
   { to: '/statistics', label: 'Статистика', icon: ChartIcon },
   { to: '/settings', label: 'Настройки', icon: SettingsIcon },
+  { to: '/admin', label: 'Админ', icon: ShieldIcon, adminOnly: true },
 ];
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'ADMIN');
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/80">
@@ -38,7 +42,7 @@ export default function Navbar() {
 
         {/* Ссылки для десктопа */}
         <ul className="hidden items-center gap-1 md:flex">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {items.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}

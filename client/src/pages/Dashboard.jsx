@@ -121,7 +121,7 @@ export default function Dashboard() {
             Привет, {user?.name?.split(' ')[0] || 'друг'} 👋
           </h1>
         </div>
-        <Button as={Link} to="/habits" variant="soft" size="sm">
+        <Button as={Link} to="/habits/new" variant="soft" size="sm">
           <PlusIcon className="h-4 w-4" />
           Новая привычка
         </Button>

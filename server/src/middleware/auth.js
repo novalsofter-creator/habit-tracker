@@ -22,7 +22,7 @@ async function requireAuth(req, res, next) {
     // Пользователь мог быть удалён после выдачи токена
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, name: true, email: true, createdAt: true },
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
     });
     if (!user) throw ApiError.unauthorized('Пользователь не найден');
 
@@ -33,4 +33,15 @@ async function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth };
+/**
+ * Проверка роли администратора.
+ * Ставится после requireAuth: там уже заполнен req.user.
+ */
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'ADMIN') {
+    return next(ApiError.forbidden('Нужны права администратора'));
+  }
+  return next();
+}
+
+module.exports = { requireAuth, requireAdmin };
