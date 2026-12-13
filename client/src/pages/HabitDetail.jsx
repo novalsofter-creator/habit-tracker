@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
+import BackLink from '../components/ui/BackLink.jsx';
 import Card from '../components/ui/Card.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import { FullPageLoader } from '../components/ui/Spinner.jsx';
 import HabitCalendarModal from '../components/habits/HabitCalendarModal.jsx';
-import { ChevronLeftIcon, FlameIcon, PencilIcon, TrashIcon, TrophyIcon } from '../components/ui/Icons.jsx';
+import { CalendarIcon, FlameIcon, PencilIcon, TrashIcon, TrophyIcon } from '../components/ui/Icons.jsx';
 import { api, getErrorMessage } from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
-import { addDays, formatDateLong, frequencyLabel, fromKey, pluralDays, toKey, todayKey } from '../utils/date.js';
+import { addDays, formatDateLong, frequencyLabel, pluralDays, toKey, todayKey } from '../utils/date.js';
 import { cn } from '../utils/cn.js';
 
-// Карточка записи: отдельная страница одной привычки.
-// URL: /habits/:id
+// Карточка записи: отдельная страница одной привычки. URL: /habits/:id
 export default function HabitDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -23,10 +23,10 @@ export default function HabitDetail() {
   const [doneDays, setDoneDays] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toggling, setToggling] = useState(false);
+  // Один запрос за раз: отметка или удаление
+  const [busy, setBusy] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,7 +50,7 @@ export default function HabitDetail() {
   }, [load]);
 
   async function handleToggle() {
-    setToggling(true);
+    setBusy(true);
     try {
       const { data } = await api.post(`/habits/${id}/toggle`, {});
       setHabit((prev) => ({
@@ -69,19 +69,19 @@ export default function HabitDetail() {
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
-      setToggling(false);
+      setBusy(false);
     }
   }
 
   async function handleDelete() {
-    setDeleting(true);
+    setBusy(true);
     try {
       await api.delete(`/habits/${id}`);
       toast.success('Привычка удалена');
       navigate('/habits', { replace: true });
     } catch (err) {
       toast.error(getErrorMessage(err));
-      setDeleting(false);
+      setBusy(false);
     }
   }
 
@@ -101,25 +101,31 @@ export default function HabitDetail() {
         description={error || 'Возможно, её удалили или у вас нет к ней доступа.'}
         action={
           <Button as={Link} to="/habits" variant="secondary">
-            <ChevronLeftIcon className="h-4 w-4" /> К списку привычек
+            К списку привычек
           </Button>
         }
       />
     );
   }
 
-  // Последние 14 дней: видно, когда привычка выполнялась
   const days = Array.from({ length: 14 }, (_, i) => addDays(new Date(), i - 13));
   const createdKey = toKey(new Date(habit.createdAt));
+  const metrics = [
+    {
+      label: 'Серия',
+      value: (
+        <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+          <FlameIcon className="h-4 w-4" /> {pluralDays(habit.currentStreak)}
+        </span>
+      ),
+    },
+    { label: 'Всего выполнений', value: habit.totalCompleted },
+    { label: 'Цель на день', value: habit.goal || '—' },
+  ];
 
   return (
     <div className="space-y-6">
-      <Link
-        to="/habits"
-        className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
-      >
-        <ChevronLeftIcon className="h-4 w-4" /> Все привычки
-      </Link>
+      <BackLink to="/habits">Все привычки</BackLink>
 
       <Card className="flex flex-col gap-5 sm:flex-row sm:items-start">
         <span
@@ -145,20 +151,12 @@ export default function HabitDetail() {
           )}
 
           <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
-              <dt className="text-xs muted">Серия</dt>
-              <dd className="mt-0.5 flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
-                <FlameIcon className="h-4 w-4" /> {pluralDays(habit.currentStreak)}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
-              <dt className="text-xs muted">Всего выполнений</dt>
-              <dd className="mt-0.5 font-bold">{habit.totalCompleted}</dd>
-            </div>
-            <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
-              <dt className="text-xs muted">Цель на день</dt>
-              <dd className="mt-0.5 font-bold">{habit.goal ? habit.goal : '—'}</dd>
-            </div>
+            {metrics.map((metric) => (
+              <div key={metric.label} className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
+                <dt className="text-xs muted">{metric.label}</dt>
+                <dd className="mt-0.5 font-bold">{metric.value}</dd>
+              </div>
+            ))}
           </dl>
 
           <p className="mt-3 text-xs muted">
@@ -168,16 +166,16 @@ export default function HabitDetail() {
         </div>
 
         <div className="flex flex-col gap-2 sm:w-44">
-          <Button onClick={handleToggle} loading={toggling} variant={habit.completedToday ? 'secondary' : 'primary'}>
+          <Button onClick={handleToggle} loading={busy} variant={habit.completedToday ? 'secondary' : 'primary'}>
             {habit.completedToday ? 'Снять отметку' : 'Отметить сегодня'}
           </Button>
           <Button as={Link} to={`/habits/${habit.id}/edit`} variant="secondary">
             <PencilIcon className="h-4 w-4" /> Изменить
           </Button>
-          <Button variant="ghost" onClick={() => setCalendarOpen(true)}>
-            Календарь
+          <Button variant="secondary" onClick={() => setCalendarOpen(true)}>
+            <CalendarIcon className="h-4 w-4" /> Календарь
           </Button>
-          <Button variant="ghost" className="text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10" onClick={() => setConfirmDelete(true)}>
+          <Button variant="secondary" className="text-rose-600 dark:text-rose-400" onClick={() => setConfirmDelete(true)}>
             <TrashIcon className="h-4 w-4" /> Удалить
           </Button>
         </div>
@@ -211,7 +209,7 @@ export default function HabitDetail() {
           })}
         </div>
         <p className="mt-4 text-xs muted">
-          Отметки за прошлые дни можно поставить в календаре: {doneDays.size} всего.
+          Всего отметок: {habit.totalCompleted}. Пропущенный день можно отметить в календаре.
         </p>
       </Card>
 
@@ -226,7 +224,7 @@ export default function HabitDetail() {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
-        loading={deleting}
+        loading={busy}
         title="Удалить привычку?"
         description={`«${habit.title}» и вся история отметок будут удалены безвозвратно.`}
       />

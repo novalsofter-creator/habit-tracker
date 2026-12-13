@@ -11,8 +11,8 @@ import { useToast } from '../context/ToastContext.jsx';
 import { formatDateLong } from '../utils/date.js';
 import { cn } from '../utils/cn.js';
 
-// Панель администратора. Доступ проверяется на сервере (403),
-// здесь — только дружелюбная заглушка, чтобы не показывать пустую таблицу.
+// Панель администратора. Права проверяет сервер (403),
+// здесь — только заглушка вместо пустой таблицы.
 export default function Admin() {
   const { user } = useAuth();
   const toast = useToast();
@@ -22,13 +22,15 @@ export default function Admin() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [busyId, setBusyId] = useState(null);
+  // id строки с идущим запросом или строка 'delete' для диалога удаления
+  const [busy, setBusy] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [overviewRes, usersRes] = await Promise.all([
         api.get('/admin/overview'),
@@ -39,41 +41,40 @@ export default function Admin() {
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (isAdmin) load();
-    else setLoading(false);
   }, [isAdmin, load]);
 
   async function changeRole(target) {
-    setBusyId(target.id);
     const nextRole = target.role === 'ADMIN' ? 'USER' : 'ADMIN';
+    setBusy(target.id);
     try {
       await api.patch(`/admin/users/${target.id}/role`, { role: nextRole });
       toast.success(`Роль изменена: ${nextRole === 'ADMIN' ? 'администратор' : 'пользователь'}`);
-      load();
+      await load({ silent: true });
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   }
 
   async function handleDelete() {
     if (!deleting) return;
-    setConfirmBusy(true);
+    setBusy('delete');
     try {
       await api.delete(`/admin/users/${deleting.id}`);
       toast.success('Пользователь удалён');
       setDeleting(null);
-      load();
+      await load({ silent: true });
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
-      setConfirmBusy(false);
+      setBusy(null);
     }
   }
 
@@ -88,10 +89,10 @@ export default function Admin() {
   }
 
   const metrics = [
-    { label: 'Пользователей', value: overview?.users ?? '—' },
-    { label: 'Администраторов', value: overview?.admins ?? '—' },
-    { label: 'Привычек', value: overview?.habits ?? '—' },
-    { label: 'Отметок', value: overview?.completions ?? '—' },
+    { label: 'Пользователей', value: overview?.users },
+    { label: 'Администраторов', value: overview?.admins },
+    { label: 'Привычек', value: overview?.habits },
+    { label: 'Отметок', value: overview?.completions },
   ];
 
   return (
@@ -103,7 +104,7 @@ export default function Admin() {
           </h1>
           <p className="mt-1 text-sm muted">Все пользователи системы и их активность</p>
         </div>
-        <Button variant="secondary" size="sm" onClick={load} loading={loading}>
+        <Button variant="secondary" size="sm" onClick={() => load()} loading={loading}>
           Обновить
         </Button>
       </header>
@@ -114,22 +115,16 @@ export default function Admin() {
         </div>
       )}
 
-      {loading && !overview ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <SkeletonCard key={i} className="h-24" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {metrics.map((metric) => (
-            <Card key={metric.label}>
-              <p className="text-xs font-semibold uppercase tracking-wide muted">{metric.label}</p>
-              <p className="mt-1 text-3xl font-extrabold tabular-nums">{metric.value}</p>
-            </Card>
-          ))}
-        </div>
-      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {loading && !overview
+          ? [0, 1, 2, 3].map((i) => <SkeletonCard key={i} className="h-24" />)
+          : metrics.map((metric) => (
+              <Card key={metric.label}>
+                <p className="text-xs font-semibold uppercase tracking-wide muted">{metric.label}</p>
+                <p className="mt-1 text-3xl font-extrabold tabular-nums">{metric.value ?? '—'}</p>
+              </Card>
+            ))}
+      </div>
 
       <Card className="overflow-hidden p-0">
         <div className="flex items-center justify-between px-5 py-4">
@@ -153,6 +148,7 @@ export default function Admin() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {users.map((row) => {
                 const isSelf = row.id === user.id;
+                const isAdminRow = row.role === 'ADMIN';
                 return (
                   <tr key={row.id} className="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                     <td className="px-5 py-3 font-semibold">
@@ -164,12 +160,12 @@ export default function Admin() {
                       <span
                         className={cn(
                           'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                          row.role === 'ADMIN'
+                          isAdminRow
                             ? 'bg-brand-50 text-brand-700 dark:bg-brand-600/20 dark:text-brand-300'
                             : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
                         )}
                       >
-                        {row.role === 'ADMIN' ? 'ADMIN' : 'USER'}
+                        {isAdminRow ? 'ADMIN' : 'USER'}
                       </span>
                     </td>
                     <td className="px-5 py-3 tabular-nums">{row.habitsCount}</td>
@@ -181,10 +177,10 @@ export default function Admin() {
                           size="sm"
                           variant="secondary"
                           disabled={isSelf}
-                          loading={busyId === row.id}
+                          loading={busy === row.id}
                           onClick={() => changeRole(row)}
                         >
-                          {row.role === 'ADMIN' ? 'Сделать USER' : 'Сделать ADMIN'}
+                          {isAdminRow ? 'Сделать USER' : 'Сделать ADMIN'}
                         </Button>
                         <button
                           type="button"
@@ -214,7 +210,7 @@ export default function Admin() {
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
         onConfirm={handleDelete}
-        loading={confirmBusy}
+        loading={busy === 'delete'}
         title="Удалить пользователя?"
         description={`Аккаунт ${deleting?.email} и все его привычки с историей отметок будут удалены безвозвратно.`}
       />

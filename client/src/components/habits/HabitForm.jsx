@@ -8,6 +8,11 @@ import { cn } from '../../utils/cn.js';
 const EMOJIS = ['💧', '🏃', '📚', '🧘', '🥗', '😴', '💪', '🎯', '✍️', '🎸', '🌅', '🧹', '💊', '🦷', '💰', '🌿', '🚭', '🧠'];
 const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6', '#f59e0b', '#64748b'];
 
+const FREQUENCIES = [
+  { value: 'DAILY', label: 'Каждый день' },
+  { value: 'CUSTOM', label: 'Выбранные дни' },
+];
+
 const EMPTY_FORM = {
   title: '',
   description: '',
@@ -18,11 +23,28 @@ const EMPTY_FORM = {
   goal: '',
 };
 
+/** Данные привычки → состояние формы. */
+function toFormState(habit) {
+  if (!habit) return EMPTY_FORM;
+  return {
+    title: habit.title,
+    description: habit.description || '',
+    emoji: habit.emoji,
+    color: habit.color,
+    frequency: habit.frequency,
+    targetDays: String(habit.targetDays || '1,2,3,4,5')
+      .split(',')
+      .filter(Boolean)
+      .map(Number),
+    goal: habit.goal ?? '',
+  };
+}
+
 /**
  * Форма привычки. Одна и та же разметка используется
  * в модальном окне и на отдельной странице /habits/new и /habits/:id/edit.
  */
-export default function HabitForm({ habit = null, onSaved, onCancel, submitLabel }) {
+export default function HabitForm({ habit = null, onSaved, onCancel }) {
   const toast = useToast();
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -31,22 +53,7 @@ export default function HabitForm({ habit = null, onSaved, onCancel, submitLabel
   // Заполняем поля данными привычки или пустой формой
   useEffect(() => {
     setError('');
-    if (habit) {
-      setForm({
-        title: habit.title,
-        description: habit.description || '',
-        emoji: habit.emoji,
-        color: habit.color,
-        frequency: habit.frequency,
-        targetDays: String(habit.targetDays || '1,2,3,4,5')
-          .split(',')
-          .filter(Boolean)
-          .map(Number),
-        goal: habit.goal ?? '',
-      });
-    } else {
-      setForm(EMPTY_FORM);
-    }
+    setForm(toFormState(habit));
   }, [habit]);
 
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -177,14 +184,11 @@ export default function HabitForm({ habit = null, onSaved, onCancel, submitLabel
       <fieldset>
         <legend className="label">Частота</legend>
         <div className="grid grid-cols-2 gap-2">
-          {[
-            { value: 'DAILY', label: 'Каждый день' },
-            { value: 'CUSTOM', label: 'Выбранные дни' },
-          ].map((option) => (
+          {FREQUENCIES.map((option) => (
             <label
               key={option.value}
               className={cn(
-                'cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold transition',
+                'cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold text-slate-700 transition dark:text-slate-200',
                 form.frequency === option.value
                   ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-600/15 dark:text-brand-300'
                   : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800',
@@ -256,7 +260,7 @@ export default function HabitForm({ habit = null, onSaved, onCancel, submitLabel
           Отмена
         </Button>
         <Button type="submit" loading={saving}>
-          {submitLabel || (habit ? 'Сохранить' : 'Создать привычку')}
+          {habit ? 'Сохранить' : 'Создать привычку'}
         </Button>
       </div>
     </form>
