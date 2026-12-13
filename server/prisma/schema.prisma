@@ -1,0 +1,60 @@
+// Схема базы данных Habit Tracker.
+// SQLite выбран, чтобы проект запускался одной командой без отдельной СУБД.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ──────────────────────────────── Пользователь
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String // bcrypt-хеш, пароль в открытом виде не хранится
+  createdAt    DateTime @default(now())
+
+  habits Habit[]
+}
+
+// ──────────────────────────────── Привычка
+model Habit {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  emoji       String   @default("✅")
+  color       String   @default("#6366f1")
+  // DAILY — каждый день, CUSTOM — только в дни из targetDays
+  frequency   String   @default("DAILY")
+  // ISO-номера дней недели через запятую: 1 = понедельник … 7 = воскресенье
+  targetDays  String?
+  // Необязательная цель на день (например, 8 стаканов воды)
+  goal        Int?
+  isArchived  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs HabitLog[]
+
+  @@index([userId])
+}
+
+// ──────────────────────────────── Отметка о выполнении
+model HabitLog {
+  id        String   @id @default(cuid())
+  habitId   String
+  // Дата хранится как UTC-полночь, чтобы (habitId, date) был стабильно уникальным
+  date      DateTime
+  completed Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, date])
+  @@index([date])
+}
